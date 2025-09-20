@@ -1,0 +1,65 @@
+[project]
+name = "safari-chrome-tab-sync"
+version = "1.0.0"
+description = "A Python script to sync tab groups between Safari and Google Chrome on macOS"
+authors = [
+    {name = "Gunnar Hellekson", email = "ghelleks@users.noreply.github.com"}
+]
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.8"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Internet :: WWW/HTTP :: Browsers",
+    "Topic :: Utilities",
+]
+keywords = ["safari", "chrome", "tabs", "sync", "browser", "macos"]
+
+dependencies = [
+    "psutil>=5.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/ghelleks/tab-group-sync"
+Repository = "https://github.com/ghelleks/tab-group-sync"
+Issues = "https://github.com/ghelleks/tab-group-sync/issues"
+
+[project.scripts]
+safari-chrome-sync = "safari_chrome_tab_sync:main"
+tab-sync-utils = "browser_utils:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+dev-dependencies = [
+    "pytest>=6.0.0",
+    "black>=23.0.0",
+    "flake8>=4.0.0",
+    "mypy>=1.0.0",
+]
+
+[tool.black]
+line-length = 88
+target-version = ['py38']
+
+[tool.mypy]
+python_version = "3.8"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+
+[tool.flake8]
+max-line-length = 88
+extend-ignore = ["E203", "W503"]
