@@ -55,21 +55,21 @@ class TabGroupSync:
     def export_safari_tab_groups(self):
         """Export Safari tab groups to a standardized format"""
         tab_groups = []
-        
-        # Safari stores tab groups in CloudTabs.db
-        cloudtabs_db = self.safari_data_path / "CloudTabs.db"
-        
-        if not cloudtabs_db.exists():
-            print("Safari CloudTabs.db not found. Make sure Safari is installed and has been used.")
+
+        # Safari stores local tab groups in SafariTabs.db (containerized app data)
+        safari_tabs_db = Path.home() / "Library/Containers/com.apple.Safari/Data/Library/Safari/SafariTabs.db"
+
+        if not safari_tabs_db.exists():
+            print("Safari SafariTabs.db not found. Make sure Safari is installed and has been used.")
             return []
         
         try:
             # Create a temporary copy to avoid locking issues
             with tempfile.NamedTemporaryFile(suffix='.db', delete=False) as tmp:
-                shutil.copy2(cloudtabs_db, tmp.name)
+                shutil.copy2(safari_tabs_db, tmp.name)
                 temp_db = tmp.name
         except PermissionError:
-            print("❌ Permission denied accessing Safari's CloudTabs.db")
+            print("❌ Permission denied accessing Safari's SafariTabs.db")
             print("This is a macOS security restriction. To fix this:")
             print("1. Open System Preferences/Settings → Security & Privacy → Privacy")
             print("2. Select 'Full Disk Access' from the left sidebar")
@@ -87,50 +87,57 @@ class TabGroupSync:
             conn = sqlite3.connect(temp_db)
             cursor = conn.cursor()
             
-            # Query for tab groups and their tabs
+            # Query for tab groups and their tabs from local Safari database
             cursor.execute("""
-                SELECT 
-                    cloud_tab_devices.device_name,
-                    cloud_tabs.title,
-                    cloud_tabs.url,
-                    cloud_tabs.position
-                FROM cloud_tabs 
-                JOIN cloud_tab_devices ON cloud_tabs.device_uuid = cloud_tab_devices.device_uuid
-                ORDER BY cloud_tab_devices.device_name, cloud_tabs.position
+                SELECT
+                    tg.title as group_name,
+                    tg.external_uuid as group_uuid,
+                    tabs.title as tab_title,
+                    tabs.url as tab_url,
+                    tabs.order_index as position
+                FROM bookmarks tg
+                JOIN bookmarks tabs ON tabs.parent = tg.id
+                WHERE tg.type = 1 AND tabs.type = 0
+                ORDER BY tg.title, tabs.order_index
             """)
             
             current_group = None
             current_tabs = []
             
             for row in cursor.fetchall():
-                device_name, title, url, position = row
+                group_name, group_uuid, tab_title, tab_url, position = row
 
                 # Convert bytes to strings if necessary
-                if isinstance(device_name, bytes):
-                    device_name = device_name.decode('utf-8', errors='replace')
-                if isinstance(title, bytes):
-                    title = title.decode('utf-8', errors='replace')
-                if isinstance(url, bytes):
-                    url = url.decode('utf-8', errors='replace')
+                if isinstance(group_name, bytes):
+                    group_name = group_name.decode('utf-8', errors='replace')
+                if isinstance(tab_title, bytes):
+                    tab_title = tab_title.decode('utf-8', errors='replace')
+                if isinstance(tab_url, bytes):
+                    tab_url = tab_url.decode('utf-8', errors='replace')
 
                 # Ensure all values are strings (not None or other types)
-                device_name = str(device_name) if device_name else "Unknown Device"
-                title = str(title) if title else ""
-                url = str(url) if url else ""
-                position = int(position) if position is not None else 0
+                group_name = str(group_name) if group_name else "Unnamed Group"
+                tab_title = str(tab_title) if tab_title else ""
+                tab_url = str(tab_url) if tab_url else ""
 
-                if current_group != device_name:
+                # Handle position field
+                try:
+                    position = int(position) if position is not None else 0
+                except (ValueError, TypeError):
+                    position = 0
+
+                if current_group != group_name:
                     if current_group is not None:
                         tab_groups.append({
                             'name': current_group,
                             'tabs': current_tabs.copy()
                         })
-                    current_group = device_name
+                    current_group = group_name
                     current_tabs = []
 
                 current_tabs.append({
-                    'title': title or url or "Untitled",
-                    'url': url,
+                    'title': tab_title or tab_url or "Untitled",
+                    'url': tab_url,
                     'position': position
                 })
             
